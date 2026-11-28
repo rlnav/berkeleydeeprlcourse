@@ -47,9 +47,13 @@ class DQNAgent(nn.Module):
         """
         observation = ptu.from_numpy(np.asarray(observation))[None]
 
-        # TODO(Section 2.4): get the action from the critic using an epsilon-greedy strategy
-        action = None
-        # ENDTODO
+        # (Section 2.4): get the action from the critic using an epsilon-greedy strategy
+        if np.random.random() < epsilon:
+            action = torch.randint(0, self.num_actions, size=(1,))
+        else:
+            with torch.no_grad():
+                Q_value = self.critic(observation)
+                action = torch.argmax(Q_value, dim=1)
 
         return ptu.to_numpy(action).squeeze(0).item()
 
@@ -66,27 +70,28 @@ class DQNAgent(nn.Module):
 
         # Compute target values
         with torch.no_grad():
-            # TODO(Section 2.4): compute target values
-            next_qa_values = None
+            # (Section 2.4): compute target values
+            next_qa_values = self.critic(next_obs)
+            target_next_qa_values = self.target_critic(next_obs)
 
             if self.use_double_q:
-                # TODO(Section 2.5): implement double-Q target action selection
-                next_action = None
+                # (Section 2.5): implement double-Q target action selection
+                next_action = torch.argmax(next_qa_values, dim=1)
             else:
-                next_action = None
+                next_action = torch.argmax(target_next_qa_values, dim=1)
 
-            next_q_values = None
+            next_q_values = target_next_qa_values.gather(
+                index=next_action.unsqueeze(1), dim=1
+            ).squeeze(1)
             assert next_q_values.shape == (batch_size,), next_q_values.shape
 
-            target_values = None
+            target_values = reward + self.discount * (1.0 - done.float()) * next_q_values
             assert target_values.shape == (batch_size,), target_values.shape
-            # ENDTODO
 
-        # TODO(Section 2.4): train the critic with the target values
-        qa_values = None
-        q_values = None
-        loss = None
-        # ENDTODO
+        # (Section 2.4): train the critic with the target values
+        qa_values = self.critic(obs)
+        q_values = qa_values.gather(index=action.unsqueeze(1), dim=1).squeeze(1)
+        loss = torch.nn.functional.mse_loss(q_values, target_values)
 
         self.critic_optimizer.zero_grad()
         loss.backward()
@@ -119,9 +124,10 @@ class DQNAgent(nn.Module):
         """
         Update the DQN agent, including both the critic and target.
         """
-        # TODO(Section 2.4): update the critic, and the target if needed
-        critic_stats = None
+        # (Section 2.4): update the critic, and the target if needed
+        critic_stats = self.update_critic(obs, action, reward, next_obs, done)
         # Hint: if step % self.target_update_period == 0: ...
-        # ENDTODO
+        if step % self.target_update_period == 0:
+            self.update_target_critic()
 
         return critic_stats
