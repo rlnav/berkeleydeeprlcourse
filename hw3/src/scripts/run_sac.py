@@ -61,9 +61,8 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
         if step < config["random_steps"]:
             action = env.action_space.sample()
         else:
-            # TODO(Section 3.1): Select an action
-            action = None
-            # ENDTODO
+            # (Section 3.1): Select an action
+            action = agent.get_action(observation=observation)
 
         # Step the environment and add the data to the replay buffer
         next_observation, reward, done, info = env.step(action)
@@ -86,10 +85,18 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
 
         # Train the agent
         if step >= config["training_starts"]:
-            # TODO(Section 3.1): Sample a batch of config["batch_size"] transitions from the replay buffer
-            batch = None
-            update_info = None
-            # ENDTODO
+            # (Section 3.1): Sample a batch of config["batch_size"] transitions from the replay buffer
+            batch = replay_buffer.sample(batch_size=config["batch_size"])
+            batch = ptu.from_numpy(batch)
+            
+            update_info = agent.update(
+                observations=batch["observations"],
+                actions=batch["actions"],
+                rewards=batch["rewards"],
+                next_observations=batch["next_observations"],
+                dones=batch["dones"],
+                step=step,
+            )
 
             # Logging
             if step % args.log_interval == 0:
