@@ -196,11 +196,10 @@ class SoftActorCritic(nn.Module):
 
         # Compute target values
         with torch.no_grad():
-            # TODO(Section 3.2): Sample from the actor and compute next Q-values
-            next_action_distribution = None
-            next_action = None
-            next_qs = None
-            # ENDTODO
+            # (Section 3.2): Sample from the actor and compute next Q-values
+            next_action_distribution = self.actor(next_obs)
+            next_action = next_action_distribution.sample()
+            next_qs = self.target_critic(next_obs, next_action)
 
             if self.use_entropy_bonus and self.backup_entropy:
                 # TODO(Section 3.3): Add entropy bonus to the target values for SAC
@@ -216,22 +215,20 @@ class SoftActorCritic(nn.Module):
                 batch_size,
             ), next_qs.shape
 
-            # TODO(Section 3.2): Compute the target Q-value
-            target_values = None
-            # ENDTODO
+            # (Section 3.2): Compute the target Q-value
+            target_values = reward + (1.0 - done.float()) * self.discount * next_qs
             assert target_values.shape == (
                 self.num_critic_networks,
                 batch_size,
             ), target_values.shape
 
-        # TODO(Section 3.2): Update the critic
+        # (Section 3.2): Update the critic
         # Predict Q-values
-        q_values = None
+        q_values = self.critic(obs=obs, action=action)
         assert q_values.shape == (self.num_critic_networks, batch_size), q_values.shape
 
         # Compute loss
-        loss = None
-        # ENDTODO
+        loss = torch.nn.functional.mse_loss(q_values, target_values)
 
         self.critic_optimizer.zero_grad()
         loss.backward()
@@ -357,11 +354,16 @@ class SoftActorCritic(nn.Module):
         """
 
         critic_infos = []
-        # TODO(Section 3.2): Update the critic for num_critic_updates steps
+        # (Section 3.2): Update the critic for num_critic_updates steps
         for _ in range(self.num_critic_updates):
-            info = None
+            info = self.update_critic(
+                obs=observations,
+                action=actions,
+                reward=rewards,
+                next_obs=next_observations,
+                done=dones,
+            )
             critic_infos.append(info)
-        # ENDTODO
 
         # TODO(Section 3.3): Enable the actor update (once you have implemented entropy)
         actor_info = {}
@@ -373,13 +375,15 @@ class SoftActorCritic(nn.Module):
         else:
             alpha_info = {}
 
-        # TODO(Section 3.2): Perform either hard or soft target updates.
+        # (Section 3.2): Perform either hard or soft target updates.
         # Relevant variables:
         #  - step
         #  - self.target_update_period (None when using soft updates)
         #  - self.soft_target_update_rate (None when using hard updates)
-        pass
-        # ENDTODO
+        if self.target_update_period and step % self.target_update_period == 0:
+            self.update_target_critic()
+        elif self.soft_target_update_rate:
+            self.soft_update_target_critic(tau=self.soft_target_update_rate)
 
         # Average the critic info over all of the steps
         critic_info = {
