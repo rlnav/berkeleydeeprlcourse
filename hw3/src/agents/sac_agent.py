@@ -202,10 +202,9 @@ class SoftActorCritic(nn.Module):
             next_qs = self.target_critic(next_obs, next_action)
 
             if self.use_entropy_bonus and self.backup_entropy:
-                # TODO(Section 3.3): Add entropy bonus to the target values for SAC
-                next_action_entropy = None
-                # Hint: next_qs = ...
-                # ENDTODO
+                # (Section 3.3): Add entropy bonus to the target values for SAC
+                next_action_entropy = self.entropy(action_distribution=next_action_distribution)
+                next_qs += self.temperature * next_action_entropy
 
             # Handle Q-values from multiple different target critic networks (if necessary)
             next_qs = self.q_backup_strategy(next_qs)
@@ -245,10 +244,11 @@ class SoftActorCritic(nn.Module):
         Compute the (approximate) entropy of the action distribution for each batch element.
         """
 
-        # TODO(Section 3.3): Compute the entropy of the action distribution.
+        # (Section 3.3): Compute the entropy of the action distribution.
         # Note: Think about whether to use .rsample() or .sample() here...
-        return None
-        # ENDTODO
+        actions = action_distribution.rsample()  # differentiable sampling
+        log_probs = action_distribution.log_prob(actions)
+        return -log_probs
 
     def actor_loss_reparametrize(self, obs: torch.Tensor):
         batch_size = obs.shape[0]
@@ -282,9 +282,8 @@ class SoftActorCritic(nn.Module):
         """
         loss, entropy, log_prob = self.actor_loss_reparametrize(obs)
 
-        # TODO(Section 3.3): Add the entropy bonus to the actor loss: loss -= [your entropy bonus here]
-        pass
-        # ENDTODO
+        # (Section 3.3): Add the entropy bonus to the actor loss: loss -= [your entropy bonus here]
+        loss -= self.temperature * entropy
 
         self.actor_optimizer.zero_grad()
         loss.backward()
@@ -365,9 +364,8 @@ class SoftActorCritic(nn.Module):
             )
             critic_infos.append(info)
 
-        # TODO(Section 3.3): Enable the actor update (once you have implemented entropy)
-        actor_info = {}
-        # ENDTODO
+        # (Section 3.3): Enable the actor update (once you have implemented entropy)
+        actor_info = self.update_actor(obs=observations)
 
         # Update alpha (temperature) using dual gradient descent (Section 3.5)
         if self.auto_tune_temperature:
