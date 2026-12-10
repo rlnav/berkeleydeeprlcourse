@@ -87,12 +87,11 @@ class SoftActorCritic(nn.Module):
         # Automatic temperature tuning (Section 3.5)
         self.auto_tune_temperature = auto_tune_temperature
         if self.auto_tune_temperature:
-            # TODO(Section 3.5): Initialize log_alpha, alpha_optimizer, and target_entropy
+            # (Section 3.5): Initialize log_alpha, alpha_optimizer, and target_entropy
             # Hint: Initialize log_alpha to log(temperature) so alpha starts at the given temperature
-            self.log_alpha = None
-            self.alpha_optimizer = None
-            self.target_entropy = None
-            # ENDTODO
+            self.log_alpha = torch.nn.Parameter(torch.tensor(temperature, device=ptu.device).log())
+            self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=alpha_learning_rate)
+            self.target_entropy = -action_dim
 
         self.critic_loss = nn.MSELoss()
 
@@ -103,10 +102,9 @@ class SoftActorCritic(nn.Module):
         Get the current temperature value (either fixed or learned).
         """
         if self.auto_tune_temperature:
-            # TODO(Section 3.5): Return the current learned temperature
+            # (Section 3.5): Return the current learned temperature
             # skip here until we implement the temperature tuning
-            return None
-            # ENDTODO
+            return torch.exp(self.log_alpha).item()
         else:
             return self.temperature
 
@@ -310,9 +308,9 @@ class SoftActorCritic(nn.Module):
         if not self.auto_tune_temperature:
             return {}
 
-        # TODO(Section 3.5): Implement dual gradient descent for temperature tuning
-        alpha = None
-        alpha_loss = None
+        # (Section 3.5): Implement dual gradient descent for temperature tuning
+        alpha = torch.exp(self.log_alpha)
+        alpha_loss = (-alpha * (log_prob + self.target_entropy)).mean()
 
         self.alpha_optimizer.zero_grad()
         alpha_loss.backward()
@@ -322,7 +320,6 @@ class SoftActorCritic(nn.Module):
             "alpha": alpha.item(),
             "alpha_loss": alpha_loss.item(),
         }
-        # ENDTODO
 
     def update_target_critic(self):
         self.soft_update_target_critic(1.0)
